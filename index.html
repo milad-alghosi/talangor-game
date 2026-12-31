@@ -1,0 +1,158 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تلنگر</title>
+<style>
+@font-face{font-family:Vazirmatn;src:url('/Vazirmatn.woff2') format('woff2');font-weight:100 900;font-display:swap}
+
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#234844,#091b20 75%) fixed;color:#fff2cf;text-align:center;font:16px Vazirmatn, Tahoma, sans-serif}main{margin:auto;width:min(94%,740px);padding:26px 0}h1{font:normal clamp(48px,9vw,84px) Vazirmatn, Tahoma;margin:10px 0}p,details{color:#bbcfbf;line-height:1.6}button,input{font:inherit;border:1px solid #54706a;border-radius:10px;color:inherit;background:#112c30;padding:13px;cursor:pointer}button:hover,.active{border-color:#ffdb8d;background:#315652}.active{box-shadow:inset 0 0 0 2px #ffdb8d}#roster{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:20px auto}#roster button{padding:10px 0;font-size:13px}strong{display:block;font-size:32px;margin-bottom:5px}.gold{background:#f1c47c;color:#251d14;font-weight:bold}.gold:hover{background:#ffdda6}input{width:125px;text-transform:uppercase}section{margin:20px auto}details{max-width:530px;margin:20px auto;font-size:14px}summary{cursor:pointer}canvas{width:min(100%,68vh);touch-action:none;display:block;margin:auto}#score{display:flex;justify-content:space-around;font:22px Vazirmatn, Tahoma;margin:16px auto}#status{color:#ffd48f;margin:12px 0}#error{color:#ffa999}#code{letter-spacing:6px;font:40px Vazirmatn, monospace} @media(max-width:600px){#roster{grid-template-columns:repeat(4,1fr)}main{padding:15px 0}button{padding:10px}#score{font-size:18px}}
+
+body{overflow-x:hidden;background:radial-gradient(ellipse at 12% 8%,#97532d66,transparent 36%),radial-gradient(ellipse at 85% 18%,#31504b,#101b20 65%,#0d1014) fixed}
+h1{text-shadow:0 5px 18px #0008;font-weight:bold}
+#pin,#code{direction:ltr;text-align:center}
+#stage{width:min(94vw,69vh,710px);margin:0 auto 12px;position:relative;touch-action:none}
+canvas{width:100%;aspect-ratio:1;filter:drop-shadow(0 22px 12px #0009)}
+#roster button{background:linear-gradient(150deg,#34545477,#0e1c21);border-radius:16px}
+#roster button.active{background:#724527}
+#status{line-height:1.8}
+#result{margin:12px auto;padding:14px;border-radius:16px;border:1px solid;max-width:510px;box-shadow:0 8px 24px #0003}
+#result strong{font-size:26px}
+#result.won{background:linear-gradient(115deg,#104330,#136843);color:#d9ffdf;border-color:#71e5a2}
+#result.lost{background:linear-gradient(115deg,#591d2c,#862934);color:#ffe1e3;border-color:#ff8787}
+#play:has(#result:not([hidden])) #stage{width:min(94vw,53vh,710px)}
+</style>
+<main>
+<div id="home"><h1>تلنگر</h1><p>قهرمانت را انتخاب کن · دو بازیکن · شش امتیاز تا پیروزی</p>
+<div id="roster"></div>
+<button class="gold" onclick="connect('random')">حریف تصادفی</button> <button onclick="connect('create')">ساخت اتاق</button>
+<section><input id="pin" placeholder="کد اتاق" maxlength="6"> <button onclick="connect('join')">پیوستن به دوست</button></section></div>
+<div id="play" hidden><div id="score"></div><div id="code"></div><div id="result" role="status" hidden></div><div id="status"></div>
+<div id="stage"><canvas width="1280" height="1280" style="display:none"></canvas></div>
+<button id="again" hidden onclick="call('again')">بازی دوباره</button> <button onclick="quit()">خروج</button></div>
+<div id="error"></div>
+<details><summary>راهنمای بازی</summary>انگشت یا نشانگر را روی سکه بگذارید و خلاف جهت ضربه بکشید. هرچه بیشتر بکشید، ضربه محکم‌تر می‌شود. برای لغو، به نقطهٔ شروع برگردید و رها کنید. سنگ‌ها مسیر سکه را تغییر می‌دهند.<br>با زدن فقط یک سکه، یک امتیاز می‌گیرید و با سکهٔ روشن ادامه می‌دهید. اگر به چند سکه بزنید یا هیچ سکه‌ای را نزنید، نوبت به حریف می‌رسد. هر سکه‌ای که بیفتد یک امتیاز برای حریف دارد. اولین نفر با شش امتیاز برنده است.</details></main>
+<script>
+const $=id=>document.getElementById(id),cv=document.querySelector('canvas'),c=cv.getContext('2d')
+c.scale(2,2);c.translate(320,320);c.direction="ltr"
+const names='آرش آوا سام یلدا سورن دریا راد مانا کاوه نوا شایان رویا مهراد سارا کیان رها داریوش شیدا بهرام مهسا افرا نیما'.split(' '),icons=['🧔🏻','👩🏽‍🦱','🥷🏼','👩🏻‍🦰','👨🏿‍🦲','👩🏼‍🎤','👨🏻‍✈️','👩🏾‍🚀','👨🏽‍🔧','👩🏻‍🎨','🧑🏼‍🦱','👩🏿‍✈️','🧙🏼‍♂️','👩🏽‍⚕️','👱🏻‍♂️','🧝🏽‍♀️','👨🏽‍🦳','👩🏻‍🚒','🧔🏾‍♂️','👩🏼‍🔧','🧙🏻‍♀️','🧑🏽‍🚀']
+let hero=0,key,g={},busy=false,anim=false,drag
+names.forEach((name,i)=>{
+ let b=document.createElement('button');b.innerHTML='<strong>'+icons[i]+'</strong>'+name
+ b.onclick=()=>{hero=i;document.querySelector('.active')?.classList.remove('active');b.className='active'}
+ $('roster').append(b);if(!i)b.click()
+})
+function connect(op){call(op,{hero,code:$('pin').value.trim().toUpperCase()})}
+function leave(){if(key)navigator.sendBeacon('/',JSON.stringify({key,op:'leave'}))}
+function quit(){leave();key=null;location.reload()}
+window.onpagehide=leave
+async function call(op,extra={}){
+ if(busy||anim)return
+ busy=true
+ try{
+ let n=await (await fetch('/',{method:'POST',body:JSON.stringify({key,op,seq:g.seq,...extra}),signal:AbortSignal.timeout(8000)})).json()
+ $('error').textContent=n.error||''
+ if(n.error){key=null;return}
+ key=n.key;$('home').hidden=true;$('play').hidden=false
+ if(!n.b){$('code').textContent=n.code||'';$('status').textContent=n.code?'کد را به دوستت بده · منتظر بازیکن دوم':'در جست‌وجوی حریف…';cv.style.display='none';return}
+ if(n.seq===g.seq&&n.again===g.again)return
+ $('code').textContent='';cv.style.display='block'
+ if(n.frames?.length){
+ anim=true;let t=performance.now()
+ await new Promise(done=>{function step(now){
+ let tick=Math.max(0,(now-t)/10),k=Math.floor(tick)
+ let f=n.frames[k], next=n.frames[k+1]
+ if(!f)return done()
+ draw(f.map(([i,x,y])=>{
+ let q=next?.find(v=>v[0]===i),a=tick-k
+ return q?{i,x:x+(q[1]-x)*a,y:y+(q[2]-y)*a}:{i,x,y}
+ }),null);requestAnimationFrame(step)
+ }requestAnimationFrame(step)})
+ anim=false
+ }
+ g=n;render()
+ }catch{$('error').textContent='ارتباط قطع شد. '+(key?'تلاش دوباره…':'دوباره تلاش کن.')}
+ finally{busy=false}
+}
+setInterval(()=>{if(key&&!drag)call('poll')},350)
+function showResult(box,win,seat){
+ box.hidden=win<0
+ box.className=win<0?'':win===seat?'won':'lost'
+ box.innerHTML=win<0?'':win===seat?
+  '<strong>🏆 تبریک، برنده شدی!</strong>چه ضربه‌هایی زدی! این برد شیرین مبارکت باشه.' :
+  '<strong>😔 حیف، این بار باختی!</strong>سرت بالا، هنوز فرصت جبران داری.'
+}
+function render(){
+ let mine=g.turn===g.seat
+ showResult($('result'),g.win,g.seat)
+ $('score').innerHTML=g.heroes.map((h,i)=>'<span style="color:'+(i===g.turn?'#ffd38a':'#b8c9bc')+'">'+icons[h]+' '+(i===g.seat?'شما':names[h])+'　'+g.score[i].toLocaleString('fa-IR')+' از ۶</span>').join('')
+ $('status').textContent=g.win>=0?(g.again?'منتظر حریف':''):g.msg+' · '+(mine?(g.lock==null?'نوبت توست، یک سکه را عقب بکش':'سکهٔ روشن را عقب بکش'):'نوبت حریف')
+ $('again').hidden=g.win<0||g.again
+ draw(g.b,g.lock)
+}
+function disk(x,y,r,color,line,w=1){
+ c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=color;c.fill()
+ if(line){c.strokeStyle=line;c.lineWidth=w;c.stroke()}
+}
+function draw(b,lock){
+ c.clearRect(-320,-320,640,640)
+ disk(0,0,311,'#482b21','#c59858',3)
+ let wood=c.createRadialGradient(-65,-85,5,0,0,300)
+ wood.addColorStop(0,'#ae6240');wood.addColorStop(1,'#693621')
+ disk(0,0,300,wood,'#281919',5)
+ c.save();c.clip()
+ for(let y=-300;y<300;y+=5){c.beginPath();c.moveTo(-300,y);c.bezierCurveTo(-120,y+16*Math.sin(y),90,y-9,310,y);c.strokeStyle=y%75?'#30120820':'#30120877';c.lineWidth=1;c.stroke()}
+ c.restore()
+ for(let r of [66,72,284,290])disk(0,0,r,'transparent','#ffdb9455')
+ for(let i=0;i<8;i++){c.rotate(Math.PI/4);c.beginPath();c.ellipse(0,28,11,26,0,0,7);c.strokeStyle='#ffdb9455';c.stroke()}
+ for(let {x,y,i} of b){
+ let rock=i>=12,r=rock?25:18
+ if(i===lock||drag?.i===i)disk(x,y,24,'#91ffdc44','#abffe4',3)
+ let shadow=c.createRadialGradient(x+1,y+3,r-3,x+1,y+3,r+6)
+ shadow.addColorStop(0,'#1d0d09bb');shadow.addColorStop(1,'#1d0d0900')
+ disk(x+1,y+3,r+6,shadow)
+ if(rock){
+  let stone=c.createRadialGradient(x-9,y-11,1,x-6,y-7,31)
+  ;['#a6b6b3','#647880','#32434e','#14212a'].forEach((v,j)=>stone.addColorStop(j/3,v))
+  disk(x,y,24.5,stone,'#172027',1)
+  c.beginPath();c.arc(x,y,22,3.45,5.15);c.strokeStyle='#e2f4ef77';c.lineWidth=1.4;c.stroke()
+  disk(x,y,15,'transparent','#15252c66',1.5)
+  disk(x,y,13,'transparent','#ecf4e633',1)
+  continue
+ }
+ let gold=c.createLinearGradient(x-10,y-16,x+10,y+16)
+ ;['#fff6bf','#f7c95b','#cd8022','#ffda73','#ad5f16'].forEach((v,j)=>gold.addColorStop(j/4,v))
+ disk(x,y,17.5,gold,'#71390c',1)
+ disk(x,y,15.8,'transparent','#fff3ac',1.3)
+ disk(x,y,13.7,'transparent','#945514',1)
+ c.fillStyle='#ffea95';c.fillRect(x-6,y-5,12,12)
+ c.fillStyle='#64361d';c.fillRect(x-6,y-6,12,12)
+ c.fillStyle='#351e12';c.fillRect(x-5,y-5,10,3)
+ }
+ if(drag){
+ let {x,y,dx,dy}=drag,power=Math.min(1,Math.hypot(dx,dy)/150),d=12+32*power
+ $('status').textContent='قدرت ضربه: '+Math.round(100*power**1.15).toLocaleString('fa-IR')+'٪'
+ c.save();c.translate(x,y);c.rotate(Math.atan2(dy,dx));c.fillStyle=power<.55?'#aaffdf':power<.8?'#ffe388':'#ff956b';c.fillRect(20,-2,d,4)
+ c.beginPath();c.moveTo(d+32,0);c.lineTo(d+18,-8);c.lineTo(d+18,8);c.fill();c.restore()
+ }
+}
+const stage=$('stage')
+function point(e){
+ const r=stage.getBoundingClientRect()
+ return [(e.clientX-r.left)*640/r.width-320,(e.clientY-r.top)*640/r.height-320]
+}
+stage.onpointerdown=e=>{
+ if(anim||drag||g.win!==-1||g.turn!==g.seat)return
+ let [x,y]=point(e),p=g.b.find(p=>p.i<12&&(g.lock==null||g.lock===p.i)&&Math.hypot(p.x-x,p.y-y)<24)
+ if(p){drag={...p,x0:x,y0:y,dx:0,dy:-1,id:e.pointerId};stage.setPointerCapture(e.pointerId);draw(g.b,g.lock)}
+}
+stage.onpointermove=e=>{
+ if(drag?.id!==e.pointerId)return
+ let [x,y]=point(e);drag.dx=drag.x0-x;drag.dy=drag.y0-y;draw(g.b,g.lock)
+}
+stage.onpointercancel=()=>{drag=null;render()}
+stage.onpointerup=async e=>{
+ if(drag?.id!==e.pointerId)return
+ stage.onpointermove(e)
+ let {i,dx:x,dy:y}=drag;drag=null;render()
+ if(Math.hypot(x,y)<5)return render()
+ while(busy)await new Promise(r=>setTimeout(r,20))
+ await call('shot',{i,x,y});render()
+}
+</script>
